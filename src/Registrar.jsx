@@ -4,7 +4,7 @@ import { useColaboradores } from "./useColaboradores.js";
 import { useSkus } from "./useSkus.js";
 import { ORIGENS } from "./origem.js";
 import EditarRegistroModal from "./EditarRegistroModal.jsx";
-import { Pencil } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 
 const REGISTROS_POR_PAGINA = 15;
 const MAX_PAGINAS = 10;
@@ -102,6 +102,7 @@ export default function Registrar() {
   const [carregandoRegistros, setCarregandoRegistros] = useState(true);
   const [pagina, setPagina] = useState(1);
   const [editando, setEditando] = useState(null);
+  const [excluindoId, setExcluindoId] = useState(null);
 
   const fingerprintsSessao = useRef(new Set());
   const requisicaoRegistrosRef = useRef(0);
@@ -158,6 +159,25 @@ export default function Registrar() {
     (paginaAtual - 1) * REGISTROS_POR_PAGINA,
     paginaAtual * REGISTROS_POR_PAGINA
   );
+
+  async function excluirRegistro(registro) {
+    const confirmar = window.confirm(
+      `Excluir o registro de ${registro.colaborador_nome} (${registro.data.split("-").reverse().join("/")}, ` +
+        `${registro.sku_nome ? registro.sku_nome : registro.sku || "sem produto"})?\n\n` +
+        "Esta ação não pode ser desfeita."
+    );
+    if (!confirmar) return;
+
+    setExcluindoId(registro.id);
+    const { error } = await supabase.from("app_pp_producoes").delete().eq("id", registro.id);
+    setExcluindoId(null);
+
+    if (error) {
+      setMensagem({ tipo: "erro", texto: "Erro ao excluir: " + error.message });
+      return;
+    }
+    carregarRegistros(buscaRegistros, pagina);
+  }
 
   function fingerprint() {
     const cols = [colaboradorId, emDupla ? colaboradorId2 : ""].filter(Boolean).sort().join("+");
@@ -472,7 +492,7 @@ export default function Registrar() {
                   <td>{r.quantidade}</td>
                   <td>{Math.round(Number(r.unidades_efetivas || 0))}</td>
                   <td>{r.origem}</td>
-                  <td>
+                  <td style={{ display: "flex", gap: 4 }}>
                     <button
                       type="button"
                       className="icon-btn"
@@ -481,6 +501,16 @@ export default function Registrar() {
                       onClick={() => setEditando(r)}
                     >
                       <Pencil size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      className="icon-btn"
+                      title="Excluir registro"
+                      aria-label="Excluir registro"
+                      disabled={excluindoId === r.id}
+                      onClick={() => excluirRegistro(r)}
+                    >
+                      <Trash2 size={15} />
                     </button>
                   </td>
                 </tr>
